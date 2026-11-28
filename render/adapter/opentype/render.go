@@ -161,5 +161,16 @@ func (*Services) VisualOrder(g []contracts.ShapedGlyph, d bidi.Direction) ([]con
 	return otshape.VisualOrder(g, d, true)
 }
 
+// VisualPermutation orders logical ordinals using the same OpenType helper as
+// VisualOrder. It leaves glyph records untouched and needs no font or outlines.
+func (*Services) VisualPermutation(g []contracts.ShapedGlyph, d bidi.Direction) ([]int, error) {
+	order := make([]int, len(g))
+	for i := range order {
+		order[i] = i
+	}
+	return otshape.VisualOrder(order, d, true)
+}
+
 var _ fontmeta.IdentityProvider = (*Services)(nil)
 var _ render.Backend = (*Services)(nil)
+var _ render.GlyphOrderer = (*Services)(nil)

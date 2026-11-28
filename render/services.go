@@ -1,8 +1,8 @@
-// Package render builds detached paragraph and line-range fragment proofs from
-// retained frozen content and vertical placements, and maps glyph anchors to
-// original paint sources.
-// Its backend boundary supplies retained outlines and visual order;
-// proof construction does not load fonts, measure lines or repeat layout.
+// Package render captures immutable positioned-glyph fragment results and builds
+// outline proofs from retained content and placements. Both paths share physical
+// traversal and pen accumulation. Glyph-only construction needs no outline or
+// identity service. Source text is temporary paint-mapping input, not retained
+// semantic output. CSS paint traversal and atomic composition remain external.
 package render
 
 import (
@@ -19,6 +19,7 @@ type Outline struct {
 	Path   string
 	Points []Point
 }
+
 // Backend supplies retained outlines and directional glyph ordering without
 // loading fonts or measuring lines. Keep face/scale services stable for the proof
 // lifetime; implementations must honor the caller-owned slice contract below.

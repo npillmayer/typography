@@ -1,7 +1,7 @@
 # render/adapter/opentype
 
-`New` returns concurrency-safe `*Services` implementing `render.Backend` and
-`font.IdentityProvider`. A nonnil pointer to a zero-value `Services` struct,
+`New` returns concurrency-safe `*Services` implementing `render.GlyphOrderer`,
+`render.Backend` and `font.IdentityProvider`. A nonnil pointer to a zero-value `Services` struct,
 such as `&opentype.Services{}` or `new(opentype.Services)`, also works;
 a nil `*Services` does not. Do not copy a service after use. Its cache lifetime
 is the service lifetime, with no global state.
@@ -18,6 +18,11 @@ VisualOrder uses OpenType's public directional-fragment helper on caller-owned
 slices. Identify returns detached retained font.Info. Unsupported capabilities,
 malformed resources and invalid glyphs fail explicitly. Service construction
 initializes no shaper and loads no font.
+
+`VisualPermutation` applies that same directional helper to logical indexes and
+leaves glyph records untouched, including repeated GIDs/anchors. It supports
+`render.BuildFragmentResult` without outlines, font identity lookup or cache
+initialization. This ordering-only use is independent of font representation.
 
 
 Use these services with `render.BuildParagraphProof` or `render.BuildFragmentProof`;

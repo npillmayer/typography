@@ -1,6 +1,6 @@
 module github.com/npillmayer/typography
 
-go 1.25.6
+go 1.27.4
 
 require (
 	github.com/npillmayer/cords v0.1.2-alpha.3

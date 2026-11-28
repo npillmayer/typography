@@ -95,10 +95,19 @@ func BuildParagraphProof(input ParagraphInput, services Services) (*ParagraphPro
 // coordinates and frozen knot indexes intact while selecting only these lines.
 func buildRetainedProof(input ParagraphInput, services Services, placements []layout.Line) (*ParagraphProof, error) {
 	p := &ParagraphProof{}
-	for _, placement := range placements {
-		if err := p.appendLine(input, services, placement); err != nil {
-			return nil, err
-		}
+	err := walkRetained(input.Frozen, placements, retainedVisitor{
+		line: func(placement layout.Line) {
+			line := placement.Horizontal
+			p.Lines = append(p.Lines, Line{placement.X, placement.Baseline, placement.Top, placement.Height, line.Width.Points(), line.TargetWidth.Points()})
+			p.include(placement.X, placement.Top)
+			p.include(placement.X+math.Max(line.Width.Points(), line.TargetWidth.Points()), placement.Top+placement.Height)
+		},
+		text: func(placement layout.Line, k int, knot khipu.FrozenKnot, t khipu.FrozenText, x float64) error {
+			return p.appendText(input, services, knot, t, Glyph{Line: placement.Index, Knot: k, X: x, Y: placement.Baseline})
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	for _, v := range []float64{p.MinX, p.MinY, p.MaxX, p.MaxY} {
@@ -116,29 +125,6 @@ func (p *ParagraphProof) include(x, y float64) {
 	p.MaxX = math.Max(p.MaxX, x)
 	p.MinY = math.Min(p.MinY, y)
 	p.MaxY = math.Max(p.MaxY, y)
-}
-
-// appendLine uses retained vertical placement and traverses physical knots once.
-// All knots advance the horizontal pen, including glue, fill and atomic boxes.
-func (p *ParagraphProof) appendLine(input ParagraphInput, services Services, placement layout.Line) error {
-	li, line := placement.Index, placement.Horizontal
-	baseline := placement.Baseline
-	p.Lines = append(p.Lines, Line{placement.X, baseline, placement.Top, placement.Height, line.Width.Points(), line.TargetWidth.Points()})
-	p.include(placement.X, placement.Top)
-	p.include(placement.X+math.Max(line.Width.Points(), line.TargetWidth.Points()), placement.Top+placement.Height)
-	x := placement.X + line.LeftSkip.Points()
-	for k := line.FirstKnot; k < line.FirstKnot+line.KnotCount; k++ {
-		knot, _ := input.Frozen.Knot(k)
-		t, ok := input.Frozen.CopyText(k)
-		if ok {
-			origin := Glyph{Line: li, Knot: k, X: x, Y: baseline}
-			if err := p.appendText(input, services, knot, t, origin); err != nil {
-				return err
-			}
-		}
-		x += knot.W.Points()
-	}
-	return nil
 }
 
 // appendText resolves identity and paint before ordering a detached fragment.
@@ -164,27 +150,20 @@ func (p *ParagraphProof) appendText(input ParagraphInput, services Services, kno
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 		return fmt.Errorf("invalid retained glyph scale")
 	}
-	penX, penY := origin.X, origin.Y
 	// CopyText owns these slices; in-place ordering leaves frozen data intact.
 	visual, err := services.Backend.VisualOrder(t.Glyphs, t.Context.Params.Direction)
 	if err != nil {
 		return fmt.Errorf("glyph proof line %d knot %d: %w", origin.Line, origin.Knot, err)
 	}
-	for _, g := range visual {
+	return walkGlyphs(visual, nil, scale, origin.X, origin.Y, func(_ int, g contracts.ShapedGlyph, gx, gy float64) error {
 		source := sources[g.Cluster]
 		color, err := proofColor(input.Paint, source)
 		if err != nil {
 			return err
 		}
-		gx, gy := penX+float64(g.XOffset)*scale, penY-float64(g.YOffset)*scale
 		glyph := Glyph{Line: origin.Line, Knot: origin.Knot, SourceByte: source, GlyphID: g.GlyphID, Cluster: g.Cluster, X: gx, Y: gy, Scale: scale, Color: color, FaceSHA256: identity.SHA256}
-		if err := p.appendGlyph(services.Backend, t.Context.Params.Font.Face(), glyph); err != nil {
-			return err
-		}
-		penX += float64(g.XAdvance) * scale
-		penY -= float64(g.YAdvance) * scale
-	}
-	return nil
+		return p.appendGlyph(services.Backend, t.Context.Params.Font.Face(), glyph)
+	})
 }
 
 // appendGlyph validates the physical origin before querying retained outlines,

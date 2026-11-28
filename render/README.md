@@ -9,8 +9,69 @@ previous immutable output. TUI layout jobs finish serially; stale results are
 discarded, while font work remains cancellable. This supersedes earlier
 cancellation requirements for typesetting in this document.
 
-Retained paragraph proofs and paint-source mapping through neutral services.
-There is no glyphing dependency.
+Immutable fragment drawing results, retained outline proofs and paint-source
+mapping through neutral services. There is no glyphing dependency.
+
+## Positioned fragment result
+
+```go
+drawing := renderot.New() // render/adapter/opentype; ordering needs no font parser
+result, err := render.BuildFragmentResult(fragment, render.TextPaint{
+    Default: color.NRGBA{A: 255}, // explicit opaque black
+}, drawing)
+```
+
+`BuildFragmentResult` takes a selected `layout.Fragment`, already-resolved solid
+paint and a `GlyphOrderer`. The orderer returns a bijective permutation of input
+ordinals for each nonempty directional text piece. It borrows input without
+mutation or retention; construction rejects invalid permutations and mutation.
+It needs no outline or font-identity capability. Construction is synchronous and
+publishes a complete result or `nil, error`; original service causes survive,
+with line/knot context. Invalid input wraps `contracts.ErrIllegalArguments`.
+A nonnil orderer is required even for an empty selection, where it is not called.
+
+`Box`, `LineCount`/`Line`, `GlyphCount`/`Glyph`, `FontCount`/`Font` and
+`AtomicCount`/`Atomic` expose value records, never mutable slices. Invalid indexes
+return zero and false; nil/zero results can be inspected as empty. Glyphs contain
+GID, result-local font index, final X/Y and `color.NRGBA`. Lines retain logical
+allocation and half-open ranges partitioning the glyph/atomic tables. Empty
+selected ranges produce no glyphs, fonts, anchors or baseline.
+
+Geometry is fractional big points, Y downward. The shared line/knot walker and
+glyph pen accumulation also serve outline proofs. Shaped signed advances and
+offsets determine origins within a text piece; the next knot starts after the
+frozen knot advance, including glue/fill and silent material. Rendering never
+reloads fonts, reshapes, rebreaks, restacks, queries metrics or rebinds size.
+
+Each nonempty text piece currently contributes one `RetainedFont`: the exact
+existing `contracts.FontInstance` and captured positive `UnitsToBP`. Entries are
+not deduplicated; opaque face interfaces need not be comparable. These services
+remain strongly referenced and borrowed, stable for the result's lifetime.
+Read-only numeric/color inspection is concurrency-safe and calls no services.
+Callers may release the fragment, frozen content, source, paint and orderer after
+construction. None is retained by the result.
+
+`TextPaint.Spans` use ordered, nonoverlapping, nonempty full processed-paragraph
+UTF-8 byte ranges, including for suffix fragments. Gaps use `Default`; transparent
+zero is a real color. When spans are present, construction temporarily reads the
+frozen source and uses shared `PaintSources` to resolve ordinary anchors and the
+explicit soft-hyphen replacement policy. One glyph receives one color; ligatures
+are not split at internal paint boundaries. Unsupported mappings fail when needed
+for paint. Uniform default paint reads/maps no source; glyphless pieces need no
+paint or font entry. No source text, clusters, direction or replacement spellings
+survive in this result. Repainting requires construction with new paint inputs.
+
+Atomic records copy authoritative `Fragment.AtomicPlacements()` border origins.
+`BeforeGlyph` is a boundary within the owning line's glyph range, including its
+end. Adjacent anchors can share it; their traversal order survives coincident or
+decreasing X. IDs remain paragraph-local. The external bridge owns occurrence
+qualification, child composition and transforms. CSS paint traversal ownership
+and display-list design remain open; semantic PDF text remains deferred.
+
+The tests in `integration/fragment_result_test.go` cover real RTL/ligature/SHY
+input, selected suffixes, atomic anchors, failures/retry and collection of inputs.
+
+## Outline proofs
 
     drawing := renderot.New() // render/adapter/opentype
     proof, err := render.BuildParagraphProof(render.ParagraphInput{

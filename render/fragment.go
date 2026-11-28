@@ -29,15 +29,9 @@ func BuildFragmentProof(input FragmentInput, services Services) (*ParagraphProof
 		return nil, fmt.Errorf("fragment proof requires retained placements and rendering services")
 	}
 
-	lines := f.Lines()
-	placements := make([]layout.Line, len(lines))
-	for i, line := range lines {
-		horizontal, ok := f.Frozen().Line(line.OriginalIndex)
-		if !ok {
-			return nil, fmt.Errorf("fragment proof has no original line %d", line.OriginalIndex)
-		}
-		placements[i] = line.Line
-		placements[i].Horizontal = horizontal
+	placements, err := fragmentLines(f)
+	if err != nil {
+		return nil, err
 	}
 	return buildRetainedProof(ParagraphInput{Frozen: f.Frozen(), Text: input.Text, Paint: input.Paint}, services, placements)
 }
