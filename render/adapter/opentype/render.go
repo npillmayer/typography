@@ -1,4 +1,16 @@
-// Package opentype renders retained OpenType resources without a glyphing adapter.
+// Package opentype supplies OpenType services for retained typography rendering.
+// A single [Services] implements render.GlyphOrderer, render.Backend and
+// font.IdentityProvider; use only the capabilities your output needs.
+//
+// [Services.VisualPermutation] orders retained glyphs without font parsing or
+// outline extraction, as needed by render.BuildFragmentResult. Outline proofs
+// additionally use [Services.Outline] and [Services.Identify], which require a
+// font.ResourceFace holding immutable bytes and matching identity. No concrete
+// glyphing adapter is required and original font files are never reopened.
+//
+// Construct with [New] or use a nonnil pointer to a zero-value Services. Methods
+// are concurrency-safe, but a service must not be copied after use. Font
+// discovery, loading, shaping, page composition and serialization are external.
 package opentype
 
 import (
@@ -24,16 +36,24 @@ import (
 // new(Services). A nil *Services is not supported. Do not copy after use.
 // Methods are concurrency-safe.
 // Releasing the service releases its cache; no global state or file I/O is used.
+// Ordering alone does not initialize the outline or identity caches. Borrowed
+// faces and resource metadata must remain stable during calls.
 type Services struct {
 	mu         sync.Mutex
 	fonts      map[string]*sfnt.Font
 	identities map[*fontresource.Resource]fontmeta.Info
 }
 
-// New creates independent rendering services. No fonts are parsed eagerly.
+// New creates independent rendering services with empty caches. It performs no
+// file I/O, font parsing or shaper initialization. Reuse the pointer across
+// fragments to share the outline parser cache.
 func New() *Services { return &Services{} }
 
-// Identify obtains detached retained identity without loading or metric queries.
+// Identify validates a font.ResourceFace against its retained resource and returns
+// detached font.Info, including a copied Warnings slice. It performs no font
+// parsing, file loading or metric queries. Immutable resource identity is checked
+// once per service; face metadata is checked on each call. Missing capabilities,
+// nil faces/resources or inconsistent identity return an error.
 func (s *Services) Identify(value contracts.FontFace) (fontmeta.Info, error) {
 	if s == nil {
 		return fontmeta.Info{}, fmt.Errorf("nil rendering service")
@@ -77,6 +97,9 @@ func (s *Services) Identify(value contracts.FontFace) (fontmeta.Info, error) {
 	return i, nil
 }
 
+// outline validates identity before looking up the session's parser. Keep parsing
+// and glyph queries under the cache lock, and detach segments before returning.
+// Failed parses are not installed in the cache, so a failure cannot poison it.
 func (s *Services) outline(value contracts.FontFace, gid uint32) (sfnt.Segments, error) {
 	if s == nil || gid > 65535 {
 		return nil, fmt.Errorf("invalid outline service/glyph")
@@ -117,10 +140,16 @@ func (s *Services) outline(value contracts.FontFace, gid uint32) (sfnt.Segments,
 	return append(sfnt.Segments(nil), segments...), nil
 }
 
-// Outline converts a retained OpenType glyph outline into an SVG path and
-// control points in font units with downward-positive Y. Foreign/nil faces are
-// rejected. Outline parsing is owned by this rendering service and never accesses
-// the glyphing backend or its locks.
+// Outline returns a detached SVG path and caller-owned control points in font
+// units with downward-positive Y. The consumer applies its retained font scale
+// and glyph origin; no size binding or metric queries occur here.
+//
+// The face must implement font.ResourceFace with matching immutable identity.
+// Retained bytes are parsed lazily with sfnt; failed parses are not cached.
+// Unsupported resources, invalid glyph IDs and missing capabilities return an
+// error. A glyph without contours may return an empty outline successfully.
+// Parsing uses this service's own cache and never accesses the glyphing backend
+// or its locks. The returned outline remains usable after the service is released.
 func (s *Services) Outline(value contracts.FontFace, gid uint32) (render.Outline, error) {
 	segments, err := s.outline(value, gid)
 	if err != nil {
@@ -155,14 +184,25 @@ func (s *Services) Outline(value contracts.FontFace, gid uint32) (render.Outline
 	return render.Outline{Path: path.String(), Points: points}, nil
 }
 
-// VisualOrder delegates directional-fragment ordering to the OpenType backend.
-// The glyph slice must be caller-owned; consumers must not reorder frozen knots.
+// VisualOrder converts a complete directional text piece from logical to physical
+// order in place and returns the same slice. Direction must match shaping:
+// bidi.LeftToRight leaves records unchanged, bidi.RightToLeft reverses them,
+// including records sharing an anchor. Advances and offsets are unchanged.
+// Invalid directions return nil and an error without modifying input.
+//
+// The glyph slice must be caller-owned; never pass shared frozen storage or
+// reorder the containing knots. Apply once per selected directional piece, not
+// independently to arbitrary streaming chunks. No fonts or outlines are needed.
 func (*Services) VisualOrder(g []contracts.ShapedGlyph, d bidi.Direction) ([]contracts.ShapedGlyph, error) {
 	return otshape.VisualOrder(g, d, true)
 }
 
 // VisualPermutation orders logical ordinals using the same OpenType helper as
 // VisualOrder. It leaves glyph records untouched and needs no font or outlines.
+// The returned caller-owned permutation contains every input index once: identity
+// for bidi.LeftToRight, reversed for bidi.RightToLeft. Other directions return nil
+// and an error. Input is neither mutated nor retained; ordering does not initialize
+// caches or resolve bidi levels. Use this with render.BuildFragmentResult.
 func (*Services) VisualPermutation(g []contracts.ShapedGlyph, d bidi.Direction) ([]int, error) {
 	order := make([]int, len(g))
 	for i := range order {

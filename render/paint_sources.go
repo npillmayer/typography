@@ -12,10 +12,18 @@ func byteBoundary(text string, pos uint64) bool {
 	return pos == uint64(len(text)) || (pos < uint64(len(text)) && utf8.RuneStart(text[pos]))
 }
 
-// PaintSources maps logical glyph anchors to original processed-text bytes.
-// Repeated anchors deliberately share paint. The only supported generated-text
-// policy here is explicit U+00AD -> '-' on a selected break; other source edits
-// need their own mapping, not inferred glyph ownership.
+// PaintSources maps the snapshot's logical scalar anchors (ShapedGlyph.Cluster)
+// to byte offsets in the complete processed UTF-8 paragraph, including when the
+// snapshot belongs to a suffix fragment. The returned map is caller-owned and
+// contains one entry per distinct anchor. Inputs are neither mutated nor retained.
+// Repeated anchors deliberately share paint; this is not a semantic source map.
+//
+// Ordinary anchors index the complete paragraph's scalars. Replacement anchors
+// index replacement scalars within knot.Source.Bytes. The supported replacement
+// policy removes U+00AD, except that the last U+00AD becomes '-' in PreBreakMaterial.
+// The reconstructed spelling must match snapshot.ReplacementText. Invalid UTF-8,
+// invalid replacement bounds, out-of-range anchors or unsupported generated
+// spellings return nil and an error. Other source edits need explicit mappings.
 func PaintSources(text string, knot khipu.FrozenKnot, snapshot khipu.FrozenText) (map[uint32]uint64, error) {
 	if !utf8.ValidString(text) {
 		return nil, invalidRender("invalid UTF-8 paint source")

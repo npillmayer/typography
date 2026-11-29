@@ -18,7 +18,11 @@ import (
 // GlyphOrderer selects physical drawing order for one retained directional text
 // piece. Input is borrowed for the call: do not mutate or retain it. Return every
 // logical index exactly once. The result never retains the service or permutation.
+// Direction is the piece's retained left-to-right or right-to-left shaping
+// direction; bidi resolution and ordering of knots have already happened.
 type GlyphOrderer interface {
+	// VisualPermutation returns logical indexes in physical drawing order.
+	// It needs no font, outline or identity capability.
 	VisualPermutation(logical []contracts.ShapedGlyph, direction bidi.Direction) ([]int, error)
 }
 
@@ -37,11 +41,15 @@ type TextPaint struct {
 	Spans   []SolidPaintSpan
 }
 
-// IndexRange is a half-open range in one result-local table.
+// IndexRange is a half-open [Start, End) range in one result-local table.
+// An empty range has Start == End; a range does not identify its owning result.
 type IndexRange struct{ Start, End int }
 
 // FragmentLine holds logical allocation, not glyph ink bounds. Its ranges
 // partition the result's glyph and atomic tables in selected line order.
+// Geometry uses fragment-local big points, Y down. X is the line origin, Top is
+// the line-box top and Baseline is measured from the fragment origin. Width is
+// occupied width; TargetWidth is the requested width. Neither is an ink bound.
 type FragmentLine struct {
 	X, Top, Height, Baseline float64
 	Width, TargetWidth       float64
@@ -50,6 +58,8 @@ type FragmentLine struct {
 
 // PositionedGlyph is a selected GID, result-local font index and final local
 // origin, including all shaping offsets. Coordinates use big points, Y down.
+// Font indexes [FragmentResult.Font]; use that entry's face for GlyphID. X/Y
+// already include font scaling and require only the consumer's page translation.
 type PositionedGlyph struct {
 	GlyphID uint32
 	Font    int
@@ -61,6 +71,9 @@ type PositionedGlyph struct {
 // Face/scale services are strongly referenced but borrowed: callers must keep
 // them stable and usable. The result never closes, rebinds or queries metrics.
 // Entries need not be deduplicated; arbitrary face interfaces are never compared.
+// UnitsToBP converts font units to big points, for example for outline paths;
+// positioned glyph origins are already in big points. Returning a font record
+// by value does not detach the services contained in Instance.
 type RetainedFont struct {
 	Instance  contracts.FontInstance
 	UnitsToBP float64
@@ -70,7 +83,10 @@ type RetainedFont struct {
 // paragraph-local. BeforeGlyph is a boundary within the owning line's glyph
 // range, including its end. Adjacent anchors can share a boundary and retain
 // their frozen traversal order, even with coincident or decreasing X positions.
-// Child composition and CSS paint order belong to the external bridge.
+// Line indexes the result's local lines; BeforeGlyph indexes its glyph table,
+// not a line-relative slice. X/Y are the border origin in big points, Y down.
+// Child contents are absent. The external bridge qualifies IDs, composes children
+// and enters their box traversal at these boundaries.
 type AtomicAnchor struct {
 	ID          contracts.AtomicID
 	Line        int
@@ -82,6 +98,8 @@ type AtomicAnchor struct {
 // It retains no fragment, frozen content, source text, clusters, ordering service
 // or preparation. Construct with BuildFragmentResult; the zero value is empty
 // for inspection but is not a constructed result. Inspection is concurrency-safe.
+// A nil pointer is also safe to inspect. This guarantee covers the result's own
+// records, not concurrent calls into borrowed font services.
 type FragmentResult struct {
 	box     layout.Box
 	lines   []FragmentLine
@@ -90,30 +108,41 @@ type FragmentResult struct {
 	atomics []AtomicAnchor
 }
 
+// Box returns the fragment's logical allocation in big points, not ink bounds.
+// A nil result returns an empty box with no baseline.
 func (r *FragmentResult) Box() layout.Box {
 	if r == nil {
 		return layout.Box{}
 	}
 	return r.box
 }
+
+// LineCount returns the number of selected lines, or zero for a nil result.
 func (r *FragmentResult) LineCount() int {
 	if r == nil {
 		return 0
 	}
 	return len(r.lines)
 }
+
+// GlyphCount returns the number of positioned glyphs, or zero for a nil result.
 func (r *FragmentResult) GlyphCount() int {
 	if r == nil {
 		return 0
 	}
 	return len(r.glyphs)
 }
+
+// FontCount returns the number of font bindings, or zero for a nil result.
+// Bindings are not necessarily distinct faces or sizes.
 func (r *FragmentResult) FontCount() int {
 	if r == nil {
 		return 0
 	}
 	return len(r.fonts)
 }
+
+// AtomicCount returns the number of selected atomic anchors, or zero for a nil result.
 func (r *FragmentResult) AtomicCount() int {
 	if r == nil {
 		return 0
@@ -121,7 +150,8 @@ func (r *FragmentResult) AtomicCount() int {
 	return len(r.atomics)
 }
 
-// Line returns a detached value; invalid indexes return zero and false.
+// Line returns selected line i by value. Ranges address the result's glyph and
+// atomic tables. Invalid indexes, including on a nil result, return zero and false.
 func (r *FragmentResult) Line(i int) (FragmentLine, bool) {
 	if r == nil {
 		return FragmentLine{}, false
@@ -129,7 +159,8 @@ func (r *FragmentResult) Line(i int) (FragmentLine, bool) {
 	return resultEntry(r.lines, i)
 }
 
-// Glyph returns a detached value; invalid indexes return zero and false.
+// Glyph returns glyph i by value in physical drawing order. Invalid indexes,
+// including on a nil result, return zero and false. Do not sort the table by X.
 func (r *FragmentResult) Glyph(i int) (PositionedGlyph, bool) {
 	if r == nil {
 		return PositionedGlyph{}, false
@@ -137,7 +168,8 @@ func (r *FragmentResult) Glyph(i int) (PositionedGlyph, bool) {
 	return resultEntry(r.glyphs, i)
 }
 
-// Font returns a value with borrowed services; invalid indexes return zero and false.
+// Font returns binding i by value, retaining borrowed services in Instance.
+// Invalid indexes, including on a nil result, return zero and false.
 func (r *FragmentResult) Font(i int) (RetainedFont, bool) {
 	if r == nil {
 		return RetainedFont{}, false
@@ -145,7 +177,8 @@ func (r *FragmentResult) Font(i int) (RetainedFont, bool) {
 	return resultEntry(r.fonts, i)
 }
 
-// Atomic returns a detached value; invalid indexes return zero and false.
+// Atomic returns anchor i by value in retained traversal order. Invalid indexes,
+// including on a nil result, return zero and false.
 func (r *FragmentResult) Atomic(i int) (AtomicAnchor, bool) {
 	if r == nil {
 		return AtomicAnchor{}, false
@@ -164,12 +197,19 @@ func resultEntry[T any](table []T, i int) (T, bool) {
 // BuildFragmentResult captures only selected fragment geometry and paint. It
 // never shapes, breaks, restacks, extracts outlines, identifies font resources
 // or binds a new font instance. Each nonempty selected text piece is ordered once.
+// The fragment and orderer must be nonnil, even for an empty selection.
 //
 // Inputs/services are borrowed synchronously. With no spans, no source text is
 // read or mapped. Otherwise source is read temporarily from the frozen paragraph
 // and PaintSources supplies the supported explicit soft-hyphen mapping. Unknown
 // generated spelling fails only when mapping is needed to choose glyph color.
 // Glyphless material still advances the knot pen but needs no font/paint entry.
+// Spans and transient source mappings are discarded after construction; each
+// glyph gets one color under the existing paragraph painting rules.
+//
+// After success, callers may release the fragment, source, paint and orderer.
+// The exact sized font services remain borrowed through [RetainedFont]; keep
+// them stable and usable for as long as consumers use the result.
 //
 // Failure returns nil and preserves causes with original line/knot context;
 // invalid input wraps contracts.ErrIllegalArguments. An empty selected range
@@ -227,6 +267,8 @@ func BuildFragmentResult(fragment *layout.Fragment, paint TextPaint, orderer Gly
 	return r, nil
 }
 
+// resultBuilder holds temporary paint and ordering inputs until a complete result
+// can be published. Only detached records and existing font bindings escape.
 type resultBuilder struct {
 	result  *FragmentResult
 	paint   TextPaint
@@ -234,6 +276,9 @@ type resultBuilder struct {
 	orderer GlyphOrderer
 }
 
+// appendText maps paint in logical coordinates before permuting glyph ordinals.
+// Font bindings are per text piece; comparing arbitrary face interfaces for
+// deduplication would impose an unsupported comparability requirement.
 func (b *resultBuilder) appendText(t khipu.FrozenText, knot khipu.FrozenKnot, x, y float64) error {
 	if len(t.Glyphs) == 0 {
 		return nil
@@ -300,6 +345,8 @@ func validatePermutation(order []int, n int) error {
 	return nil
 }
 
+// paintSource reads and validates full-paragraph byte coordinates only when a
+// span needs them. Uniform paint works without reconstructing source spelling.
 func paintSource(frozen *khipu.FrozenKhipu, paint TextPaint) (string, error) {
 	if len(paint.Spans) == 0 {
 		return "", nil
@@ -338,6 +385,7 @@ func (p TextPaint) at(pos uint64) color.NRGBA {
 	return p.Default
 }
 
+// nilOrderer also rejects typed nils carried by a nonnil interface.
 func nilOrderer(orderer GlyphOrderer) bool {
 	if orderer == nil {
 		return true

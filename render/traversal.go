@@ -74,6 +74,8 @@ func walkGlyphs(glyphs []contracts.ShapedGlyph, order []int, scale, x, y float64
 	return nil
 }
 
+// fragmentLines combines rebased fragment geometry with horizontal records from
+// the original frozen lines. A suffix must not reuse the owner's vertical origin.
 func fragmentLines(f *layout.Fragment) ([]layout.Line, error) {
 	if f == nil || f.Frozen() == nil {
 		return nil, invalidRender("missing retained fragment")

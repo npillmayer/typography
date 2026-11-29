@@ -11,10 +11,26 @@ The suite covers:
 - Exact line/baseline coordinates, source/paint correspondence, and immutable
   layout publication with synthetic services and offline real fonts.
 - Retained resource lifetime, concurrent outlines and independent render services.
-- Fragment proofs across width changes, RTL/empty fragments, failure/cancellation,
+- Fragment proofs across width changes, RTL/empty fragments, failure/retry,
   and rendering after working paragraph preparation has been collected.
 - Manual soft-hyphen prefix selection, original source partitions and retained
   real-font rendering after changed-width completion, with one selected hyphen.
+- Outline-free fragment results, resolved paint, retained font ownership, atomic
+  anchors and collection of construction inputs.
+
+The executable [rendering examples](render_example_test.go) show explicit real-font
+loading through preparation/layout into `render.BuildFragmentResult` and
+`render.BuildFragmentProof`. They use a pinned sibling Gentium fixture and need
+no installed fonts. Run both examples from the typography module root:
+
+```sh
+go test ./integration -run '^Example_fragment' -v
+```
+
+For application use, see the [render usage guide](../render/README.md) and its
+[OpenType adapter](../render/adapter/opentype/README.md). The runnable
+[tytui/demo](../../tytui/demo/README.md) composes actual pagelayout output with the
+typography paint bridge and PDF adapter.
 
 Proof construction must not reload files, reshape, rebreak or query line metrics.
 Frozen output shares stable font/source resources while owning detached geometry.
