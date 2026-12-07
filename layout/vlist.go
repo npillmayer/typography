@@ -26,11 +26,12 @@ type Line struct {
 // Accessors return detached geometry; Frozen shares only khipu's read-only result
 // and its retained immutable font/scale services. No caller input is reread later.
 type VList struct {
-	box      Box
-	lines    []Line
-	material []Material
-	frozen   *khipu.FrozenKhipu
-	atomics  []AtomicPlacement
+	generated []GeneratedPlacement
+	box       Box
+	lines     []Line
+	material  []Material
+	frozen    *khipu.FrozenKhipu
+	atomics   []AtomicPlacement
 }
 
 // AtomicPlacements returns detached border origins in line/frozen-knot order.
@@ -62,7 +63,7 @@ type AtomicPlacement struct {
 // layout occur here. Each material must share its line's exact Top and Height.
 // Empty placements may accompany a diagnostic frozen line for suppressed empty
 // source. The frozen content and its font instances remain shared and immutable.
-func NewVList(frozen *khipu.FrozenKhipu, box Box, lines []Line, materials []Material, atomics []AtomicPlacement) (*VList, error) {
+func NewVList(frozen *khipu.FrozenKhipu, box Box, lines []Line, materials []Material, atomics []AtomicPlacement, generated ...GeneratedPlacement) (*VList, error) {
 	bad := func() (*VList, error) {
 		return nil, fmt.Errorf("%w: invalid completed layout", contracts.ErrIllegalArguments)
 	}
@@ -70,7 +71,12 @@ func NewVList(frozen *khipu.FrozenKhipu, box Box, lines []Line, materials []Mate
 		return bad()
 	}
 	if len(lines) == 0 {
-		if frozen.SourceLen() != 0 || box != (Box{}) || len(materials) != 0 || len(atomics) != 0 {
+		for i := 0; i < frozen.KnotCount(); i++ {
+			if _, ok := frozen.Generated(i); ok {
+				return bad()
+			}
+		}
+		if frozen.SourceLen() != 0 || box != (Box{}) || len(materials) != 0 || len(atomics) != 0 || len(generated) != 0 {
 			return bad()
 		}
 	} else {
@@ -82,10 +88,10 @@ func NewVList(frozen *khipu.FrozenKhipu, box Box, lines []Line, materials []Mate
 	for i, line := range lines {
 		local[i] = FragmentLine{Line: line, OriginalIndex: i}
 	}
-	if _, err := NewFragment(frozen, LineRange{End: len(lines)}, box, local, materials, atomics); err != nil {
+	if _, err := NewFragment(frozen, LineRange{End: len(lines)}, box, local, materials, atomics, generated...); err != nil {
 		return nil, err
 	}
-	return &VList{box: box, lines: slices.Clone(lines), material: slices.Clone(materials), frozen: frozen, atomics: slices.Clone(atomics)}, nil
+	return &VList{generated: slices.Clone(generated), box: box, lines: slices.Clone(lines), material: slices.Clone(materials), frozen: frozen, atomics: slices.Clone(atomics)}, nil
 }
 func finite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && math.Abs(v) < dimen.Fil.Points()

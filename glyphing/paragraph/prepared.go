@@ -23,6 +23,8 @@ import (
 // Retain preparation while further paragraph searches/measurement are needed,
 // then release it. Retained trials and frozen results do not keep it alive.
 type Prepared struct {
+	leading     LeadingBox
+	direction   bidi.Direction
 	content     *khipu.Khipu
 	discovery   *khipu.Discovery
 	text        styled.Text
@@ -43,7 +45,13 @@ func Prepare(input Input, options khipu.PrepareOptions, config khipu.Config) (*P
 	if input.Direction != bidi.LeftToRight && input.Direction != bidi.RightToLeft {
 		return fail(StageInput, invalidInput("direction"))
 	}
-	p := &Prepared{text: input.Text, config: cloneConfig(config), anchors: slices.Clone(input.Atomics), hyphenation: options.Hyphenation}
+	if input.Leading != nil && !input.Leading.valid() {
+		return fail(StageInput, invalidInput("leading box geometry"))
+	}
+	p := &Prepared{direction: input.Direction, text: input.Text, config: cloneConfig(config), anchors: slices.Clone(input.Atomics), hyphenation: options.Hyphenation}
+	if input.Leading != nil {
+		p.leading = *input.Leading
+	}
 	// ParagraphFromText retains its text handle, also shared by frozen output.
 	// An interior pointer (&p.text) would keep all working preparation alive.
 	// Give it an independent handle while sharing the immutable cord and styles.
@@ -58,7 +66,11 @@ func Prepare(input Input, options khipu.PrepareOptions, config khipu.Config) (*P
 
 	owner := khipu.NewKhipukamayuq(p.config)
 	options.AtomicBoundaries = slices.Clone(options.AtomicBoundaries)
-	p.content, p.discovery, err = owner.PrepareParagraph(khipu.ParagraphInput{Paragraph: para, Atomics: p.anchors}, options)
+	var leading *khipu.LeadingBox
+	if p.leading.ID != 0 {
+		leading = &khipu.LeadingBox{ID: p.leading.ID, Advance: p.leading.Width + p.leading.Gap}
+	}
+	p.content, p.discovery, err = owner.PrepareParagraph(khipu.ParagraphInput{Paragraph: para, Atomics: p.anchors, Leading: leading}, options)
 	if err != nil {
 		return fail(StagePrepare, err)
 	}
@@ -75,6 +87,7 @@ type HorizontalLayout struct {
 // All primitive dimensions use DU. It is consumed without retaining its slices.
 // Nil Horizontal preserves the chosen breaker's historical skip profile.
 type LayoutRequest struct {
+	FirstLine  FirstLineMinimum
 	Params     Params
 	Horizontal *HorizontalLayout
 	Atomics    []AtomicBox

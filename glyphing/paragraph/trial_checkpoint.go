@@ -17,6 +17,7 @@ type TrialCheckpoint struct {
 	lineLayout    *LineLayout
 	atomics       []AtomicBox
 	acceptedLines int
+	firstLine     FirstLineMinimum
 }
 
 // Checkpoint locks zero through all lines of this trial, without assembly or
@@ -34,6 +35,7 @@ func (t *Trial) Checkpoint(acceptedLines int) (*TrialCheckpoint, error) {
 	c := &TrialCheckpoint{prefix: prefix, acceptedLines: acceptedLines}
 	if acceptedLines > 0 {
 		c.lineLayout = t.inputs.Params.LineLayout.Clone()
+		c.firstLine = t.firstLine
 		end := t.plan.Lines()[acceptedLines-1].End.Knot
 		for _, a := range t.atomicKnots {
 			if a.knot <= end {

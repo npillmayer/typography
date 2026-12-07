@@ -24,6 +24,7 @@ type FragmentLine struct {
 // detached vertical geometry. It keeps the entire frozen paragraph alive.
 // Its zero value is not a valid fragment; use NewFragment or paragraph.Fragment.
 type Fragment struct {
+	generated []GeneratedPlacement
 	frozen    *khipu.FrozenKhipu
 	span      LineRange
 	box       Box
@@ -57,7 +58,7 @@ func (f *Fragment) AtomicPlacements() []AtomicPlacement { return slices.Clone(f.
 // Geometry identities allow 1e-9 big points of rounding error from rebasing;
 // finite-domain checks are strict. No geometry is normalized or repaired.
 // Cancellation or invalid input returns no fragment.
-func NewFragment(frozen *khipu.FrozenKhipu, span LineRange, box Box, lines []FragmentLine, materials []Material, atomics []AtomicPlacement) (*Fragment, error) {
+func NewFragment(frozen *khipu.FrozenKhipu, span LineRange, box Box, lines []FragmentLine, materials []Material, atomics []AtomicPlacement, generated ...GeneratedPlacement) (*Fragment, error) {
 	bad := func() (*Fragment, error) {
 		return nil, fmt.Errorf("%w: invalid completed fragment", contracts.ErrIllegalArguments)
 	}
@@ -69,13 +70,13 @@ func NewFragment(frozen *khipu.FrozenKhipu, span LineRange, box Box, lines []Fra
 		return bad()
 	}
 	if len(lines) == 0 {
-		if box != (Box{}) || len(materials) != 0 || len(atomics) != 0 {
+		if box != (Box{}) || len(materials) != 0 || len(atomics) != 0 || len(generated) != 0 {
 			return bad()
 		}
 	} else if !box.HasBaseline || box.Baseline != lines[0].Baseline || lines[0].Top != 0 {
 		return bad()
 	}
-	mi, ai := 0, 0
+	mi, ai, gi := 0, 0, 0
 	end, width, previousTop := 0.0, 0.0, 0.0
 	for i, l := range lines {
 		h, ok := frozen.Line(span.Start + i)
@@ -107,6 +108,16 @@ func NewFragment(frozen *khipu.FrozenKhipu, span LineRange, box Box, lines []Fra
 		previousTop = m.Top
 		width = math.Max(width, math.Max(h.Width.Points(), h.TargetWidth.Points()))
 		for k := h.FirstKnot; k < h.FirstKnot+h.KnotCount; k++ {
+			if id, ok := frozen.Generated(k); ok {
+				if gi >= len(generated) {
+					return bad()
+				}
+				g := generated[gi]
+				if g.ID != id || g.Line != i || !finite(g.X) || !finite(g.Y) {
+					return bad()
+				}
+				gi++
+			}
 			if id, ok := frozen.Atomic(k); ok {
 				if ai >= len(atomics) {
 					return bad()
@@ -119,11 +130,11 @@ func NewFragment(frozen *khipu.FrozenKhipu, span LineRange, box Box, lines []Fra
 			}
 		}
 	}
-	if !nonnegative(width) || mi != len(materials) || ai != len(atomics) || !closeGeometry(box.Extent, end) || !closeGeometry(box.Width, width) {
+	if !nonnegative(width) || mi != len(materials) || ai != len(atomics) || gi != len(generated) || !closeGeometry(box.Extent, end) || !closeGeometry(box.Width, width) {
 		return bad()
 	}
 
-	result := &Fragment{frozen: frozen, span: span, box: box, lines: slices.Clone(lines), materials: slices.Clone(materials), atomics: slices.Clone(atomics)}
+	result := &Fragment{generated: slices.Clone(generated), frozen: frozen, span: span, box: box, lines: slices.Clone(lines), materials: slices.Clone(materials), atomics: slices.Clone(atomics)}
 
 	return result, nil
 }

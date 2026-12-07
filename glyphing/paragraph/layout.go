@@ -29,6 +29,7 @@ type Input struct {
 	Direction bidi.Direction
 	Markup    bidi.OutOfLineBidiMarkup
 	Atomics   []contracts.AtomicAnchor
+	Leading   *LeadingBox
 }
 
 // Constraints are the available inline space. Use Trial.FitPrefixes for finite-
@@ -118,7 +119,7 @@ func breakRequest(bound *khipu.AtomicBinding, discovery *khipu.Discovery, geomet
 }
 
 // finishWithPlan freezes captured decisions and assembles their CSS geometry.
-func finishWithPlan(plan *khipu.Tikray, encodedKnots int, params Params, text styled.Text, config khipu.Config, runs []bidi.Segment, atomics map[contracts.AtomicID]AtomicBox) (*Result, error) {
+func finishWithPlan(plan *khipu.Tikray, encodedKnots int, params Params, text styled.Text, config khipu.Config, runs []bidi.Segment, atomics map[contracts.AtomicID]AtomicBox, first FirstLineMinimum, leading LeadingBox, direction bidi.Direction) (*Result, error) {
 	fail := func(stage Stage, err error) (*Result, error) { return nil, &Error{stage, err} }
 	positions, err := plan.BreakpointPositions()
 	if err != nil {
@@ -128,11 +129,14 @@ func finishWithPlan(plan *khipu.Tikray, encodedKnots int, params Params, text st
 	if err != nil {
 		return fail(StageFreeze, err)
 	}
-	vlist, err := assembleLineHeight(frozen, params.LineLayout, text, config, atomics)
+	vlist, err := assembleLineHeight(frozen, params.LineLayout, text, config, atomics, first, leading)
 	if err == nil {
 		err = placeAtomics(vlist, atomics)
 	}
 	if err != nil {
+		return fail(StageAssemble, err)
+	}
+	if err := placeLeading(vlist, leading, direction); err != nil {
 		return fail(StageAssemble, err)
 	}
 	published, err := vlist.publish()

@@ -38,7 +38,7 @@ func TestPreparedInlineFeatureDomainsAndReusableLayout(t *testing.T) {
 	cfg.Streaming.Defaults.Features[0].Start = 99
 	cfg.Streaming.Defaults.Font = nil
 	anchors[0].ID = 99
-	measurement := khipu.MeasureRequest{Atomics: []khipu.AtomicIntrinsic{{ID: 42, MinAdvance: 4 * dimen.BP, MaxAdvance: 4 * dimen.BP}}}
+	measurement := paragraph.MeasureRequest{Atomics: []khipu.AtomicIntrinsic{{ID: 42, MinAdvance: 4 * dimen.BP, MaxAdvance: 4 * dimen.BP}}}
 	widths, err := p.MeasureIntrinsic(measurement)
 	if err != nil {
 		t.Fatal(err)

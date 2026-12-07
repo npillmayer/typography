@@ -128,3 +128,9 @@ The [archived flow experiment](doc/history/flowexperiment/README.md) retains his
 E1–E3 evidence. Current production measurement commands and metric contracts are
 in [the P6 harness guide](doc/flow-cost/README.md); historical evidence is not
 regenerated as part of routine verification.
+
+Inside geometric markers can use `paragraph.Input.Leading`: one immutable
+source-less box with explicit baseline geometry. It participates in intrinsic
+sizing and breaking, while copied generated placements survive vlist/fragment
+selection and unboxing. Paint remains external; see the
+[leading-box contract](glyphing/paragraph/README.md#leading-generated-boxes).

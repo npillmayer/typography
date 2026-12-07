@@ -64,7 +64,7 @@ func TestPreparedMeasureReuseAndRetainedResults(t *testing.T) {
 			if calls.resolve == 0 || calls.shape == 0 {
 				t.Fatal("uninstrumented preparation", calls)
 			}
-			request := khipu.MeasureRequest{Atomics: []khipu.AtomicIntrinsic{{ID: 7, MinAdvance: 10 * dimen.BP, MaxAdvance: 20 * dimen.BP}}}
+			request := paragraph.MeasureRequest{Atomics: []khipu.AtomicIntrinsic{{ID: 7, MinAdvance: 10 * dimen.BP, MaxAdvance: 20 * dimen.BP}}}
 			want := khipu.IntrinsicWidths{MinContent: 10 * dimen.BP, MaxContent: 50 * dimen.BP}
 			measure := func() khipu.IntrinsicWidths {
 				t.Helper()
@@ -156,7 +156,7 @@ func TestPreparedMeasureErrorsAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid := khipu.MeasureRequest{Atomics: []khipu.AtomicIntrinsic{{ID: 1, MinAdvance: -10, MaxAdvance: 20}}}
+	valid := paragraph.MeasureRequest{Atomics: []khipu.AtomicIntrinsic{{ID: 1, MinAdvance: -10, MaxAdvance: 20}}}
 	for _, bad := range []*paragraph.Prepared{nil, {}} {
 		got, err := bad.MeasureIntrinsic(valid)
 		requireMeasureError(t, got, err, paragraph.StageInput, khipu.ErrIllegalArguments)
@@ -167,7 +167,7 @@ func TestPreparedMeasureErrorsAndRecovery(t *testing.T) {
 	for _, atoms := range [][]khipu.AtomicIntrinsic{
 		nil, {{ID: 0}}, {{ID: 2}}, {{ID: 1}, {ID: 1}}, {{ID: 1, MinAdvance: 20, MaxAdvance: 10}}, {{ID: 1, MaxAdvance: dimen.Fil}},
 	} {
-		got, err := p.MeasureIntrinsic(khipu.MeasureRequest{Atomics: atoms})
+		got, err := p.MeasureIntrinsic(paragraph.MeasureRequest{Atomics: atoms})
 		requireMeasureError(t, got, err, paragraph.StageMeasure, khipu.ErrIllegalArguments)
 	}
 	got, err := p.MeasureIntrinsic(valid)
@@ -181,7 +181,7 @@ func TestPreparedMeasureErrorsAndRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := calls
-		got, err := p.MeasureIntrinsic(khipu.MeasureRequest{})
+		got, err := p.MeasureIntrinsic(paragraph.MeasureRequest{})
 		requireMeasureError(t, got, err, paragraph.StageMeasure, khipu.ErrUnsupportedPolicy)
 		if calls != before {
 			t.Fatal("unsupported measurement consulted services")

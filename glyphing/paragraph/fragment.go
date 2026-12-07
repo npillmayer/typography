@@ -21,7 +21,7 @@ func Fragment(v *layout.VList) (*layout.Fragment, error) {
 	for i, l := range lines {
 		local[i] = layout.FragmentLine{Line: l, OriginalIndex: i}
 	}
-	return layout.NewFragment(v.Frozen(), layout.LineRange{End: len(lines)}, v.Box(), local, v.Materials(), v.AtomicPlacements())
+	return layout.NewFragment(v.Frozen(), layout.LineRange{End: len(lines)}, v.Box(), local, v.Materials(), v.AtomicPlacements(), v.GeneratedPlacements()...)
 }
 
 // SplitFragment partitions at an interior, fragment-local line boundary.
@@ -81,6 +81,14 @@ func fragmentPart(owner *layout.Fragment, offset int, lines []layout.FragmentLin
 	box.Baseline = lines[0].Baseline
 	last := materials[len(materials)-1]
 	box.Extent = last.Top + last.Extent
+	var generated []layout.GeneratedPlacement
+	for _, g := range owner.GeneratedPlacements() {
+		if g.Line >= offset && g.Line < offset+len(lines) {
+			g.Line -= offset
+			g.Y -= origin
+			generated = append(generated, g)
+		}
+	}
 	start := owner.Range().Start + offset
-	return layout.NewFragment(owner.Frozen(), layout.LineRange{Start: start, End: start + len(lines)}, box, lines, materials, atomics)
+	return layout.NewFragment(owner.Frozen(), layout.LineRange{Start: start, End: start + len(lines)}, box, lines, materials, atomics, generated...)
 }

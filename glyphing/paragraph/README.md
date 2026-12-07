@@ -85,6 +85,27 @@ may overflow it. To draw the result, use
 [render.BuildParagraphProof](../../render/README.md) with separately retained paint
 and rendering services.
 
+### Require a first line
+
+`LayoutRequest.FirstLine` is a `FirstLineMinimum{Active, Above, Below}` in DU.
+It is independent of source styles, font choice and paragraph/run line height.
+When active, assembly enlarges the first line's above/below-baseline extents by
+componentwise maxima. Later lines retain their ordinary extents. Empty processed
+text produces one owner-strut line, even with zero minima, without inserting
+source bytes, glyphs or paint. Inactive empty input still produces no line.
+Inactive requests must be zero; negative or fill-sentinel dimensions are invalid.
+
+Height fitting uses these actual extents. A checkpoint that accepts the first
+line locks its constraint and geometry; a resumed trial must pass an inactive
+minimum. The accepted prefix is preserved when the suffix changes width. A cut
+before the first line leaves the requirement pending. `Trial.Inputs` reports the
+request for that trial, while the checkpoint carries the accepted prefix's
+minimum internally. Include `FirstLine` in `FragmentReuseKey` attestations.
+
+The pagelayout adapter uses this generic boundary for outside list markers;
+paragraph has no DOM, marker drawing or CSS-core dependency. See
+[first-line regressions](firstline_test.go).
+
 ### Set Line Height
 
 Always supply `LineLayout`, including for empty text. Its default can be:
@@ -291,17 +312,26 @@ Automatic continuation is unsupported. The carried half is not recursively split
 
 ## Measure intrinsic Widths
 
+`paragraph.MeasureRequest.Prefix` accepts an exact `TrialCheckpoint`. Omit it for
+whole material. With a checkpoint, supply intrinsic ranges only for unconsumed
+atomic IDs. Accepted pre-break material and atomics contribute nothing; pending
+post-break carry remains exact, including empty or silent replacements.
+Measurement uses no layout trial, binding, atomic heights or vertical metrics.
+Foreign/invalid checkpoints and extraneous/consumed atomic ranges fail without
+changing the preparation, checkpoint or earlier output.
+
+
 Measurement needs preparation but no target width, line-height or object heights:
 
 ```go
-widths, err := prepared.MeasureIntrinsic(khipu.MeasureRequest{})
+widths, err := prepared.MeasureIntrinsic(paragraph.MeasureRequest{})
 if err != nil { return err }
 fmt.Printf("min-content %v; max-content %v\n", widths.MinContent, widths.MaxContent)
 ```
 
 The result is in DU: min-content takes supported optional breaks, max-content
 suppresses them; both respect mandatory breaks. For mixed input, supply exactly
-one `khipu.AtomicIntrinsic` per attached ID in `MeasureRequest.Atomics`, with
+one `khipu.AtomicIntrinsic` per unconsumed attached ID in `MeasureRequest.Atomics`, with
 `MinAdvance` and `MaxAdvance` including horizontal margins. These signed,
 ordered bounds describe object widths, not stretch/shrink capacities.
 
@@ -440,3 +470,26 @@ supported input; see [the documented limits](../../doc/FLOW.md#bidi-and-shaping)
 
 For architecture and design rationale, see
 [paragraph building and glyphing](../../doc/PARAGRAPH_DESIGN.md).
+
+## Leading generated boxes
+
+`Input.Leading` accepts one `LeadingBox` with a paragraph-local nonzero
+`contracts.GeneratedID`, fixed `Width`, `Height`, `Baseline` (from top) and
+following `Gap`, all in DU. Preparation copies and validates these values;
+they are source-fixed material, not receiver-dependent atomic realizations.
+Khipu receives the single advance `Width+Gap`. No text, style, glyph or U+FFFC
+placeholder is inserted, and atomic IDs remain a separate namespace.
+
+Assembly aligns the explicit baseline and includes both `Baseline` and
+`Height-Baseline` alongside the owner strut and run metrics. Generated-only input
+retains its line even when text is empty. The gap never trims or stretches.
+VLists, Fragments and unboxed VItems expose copied `GeneratedPlacements`; frozen
+traversal advances over this material without font or atomic-interior callbacks.
+Drawing policy and source correspondence remain with the caller.
+
+Retained splits/refits preserve the selected placement without services. Changed
+widths resume from the real zero-byte material checkpoint and do not repeat it.
+`FragmentReuseKey.Source` must change if generated identity or fixed geometry
+changes. See [leading regressions](leading_test.go) for both breakers, RTL and
+isolates, discretionary carry, namespace separation, intrinsic/retained geometry,
+empty input and invalid geometry.

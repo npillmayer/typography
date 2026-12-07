@@ -38,6 +38,8 @@ type TrialRequest struct {
 // this API does not promise concurrent execution. Drop unwanted trials explicitly
 // by releasing their references; no rollback operation mutates shared material.
 type Trial struct {
+	leading      LeadingBox
+	direction    bidi.Direction
 	plan         *khipu.Tikray
 	inputs       LayoutRequest
 	text         styled.Text
@@ -47,6 +49,7 @@ type Trial struct {
 	atomicKnots  []trialAtomic
 	encodedKnots int
 	startLine    int
+	firstLine    FirstLineMinimum
 	hyphenation  khipu.HyphenationMode
 }
 
@@ -60,6 +63,12 @@ type trialAtomic struct {
 // Failure publishes no partial trial and cannot invalidate earlier candidates.
 // This is paragraph orchestration, not frame scheduling or page commit/rollback.
 func (p *Prepared) Trial(request TrialRequest) (*Trial, error) {
+	if err := request.Layout.FirstLine.validate(); err != nil {
+		return nil, &Error{StageInput, err}
+	}
+	if request.Prefix != nil && request.Prefix.acceptedLines > 0 && request.Layout.FirstLine.Active {
+		return nil, &Error{StageInput, invalidInput("first-line minimum already consumed")}
+	}
 	b, err := p.bindLayout(request.Layout)
 	if err != nil {
 		return nil, err
@@ -86,11 +95,15 @@ func (p *Prepared) Trial(request TrialRequest) (*Trial, error) {
 	// keep the preparation's shaper factory, hyphenator or discovery through config.
 	streaming := &khipu.StreamingConfig{Resolver: p.config.Streaming.Resolver, Defaults: p.config.Streaming.Defaults}
 	streaming.Defaults.Features = slices.Clone(streaming.Defaults.Features)
-	t := &Trial{plan: plan, text: p.text, assembly: khipu.Config{Streaming: streaming},
+	t := &Trial{leading: p.leading, direction: p.direction, plan: plan, text: p.text, assembly: khipu.Config{Streaming: streaming},
 		runs: slices.Clone(p.runs), boxes: b.boxes, encodedKnots: b.bound.KnotCount(), hyphenation: p.hyphenation,
-		inputs: LayoutRequest{Params: b.params, Horizontal: &HorizontalLayout{b.geometry.LeftSkip, b.geometry.RightSkip}}}
+		firstLine: request.Layout.FirstLine,
+		inputs:    LayoutRequest{FirstLine: request.Layout.FirstLine, Params: b.params, Horizontal: &HorizontalLayout{b.geometry.LeftSkip, b.geometry.RightSkip}}}
 	if request.Prefix != nil {
 		t.startLine = request.Prefix.acceptedLines
+		if t.startLine > 0 {
+			t.firstLine = request.Prefix.firstLine
+		}
 	}
 	if len(b.boxes) != 0 {
 		for i := 0; i < p.content.KnotCount(); i++ {
@@ -158,5 +171,5 @@ func (t *Trial) Assemble() (*Result, error) {
 	if t.Plan() == nil {
 		return nil, &Error{StageInput, invalidInput("nil or uninitialized trial")}
 	}
-	return finishWithPlan(t.plan, t.encodedKnots, t.inputs.Params, t.text, t.assembly, t.runs, t.boxes)
+	return finishWithPlan(t.plan, t.encodedKnots, t.inputs.Params, t.text, t.assembly, t.runs, t.boxes, t.firstLine, t.leading, t.direction)
 }

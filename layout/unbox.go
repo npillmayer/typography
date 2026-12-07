@@ -14,6 +14,7 @@ import (
 // frozen content directly, without a VList backlink or former line index.
 // Obtain valid items through Unbox; the zero value is not a content item.
 type VItem struct {
+	generated       []GeneratedPlacement
 	frozen          *khipu.FrozenKhipu
 	horizontal      khipu.FrozenLine
 	box             Box
@@ -90,6 +91,17 @@ func Unbox(v *VList) (*ElasticVList, error) {
 		item, err := unboxLine(v.frozen, line, v.atomics[start:ai])
 		if err != nil {
 			return nil, fmt.Errorf("unbox line %d: %w", i, err)
+		}
+		for _, g := range v.generated {
+			if g.Line == i {
+				g.Line = 0
+				g.X -= line.X
+				g.Y -= line.Top
+				if !finite(g.X) || !finite(g.Y) {
+					return nil, fmt.Errorf("%w: generated item geometry", contracts.ErrIllegalArguments)
+				}
+				item.generated = append(item.generated, g)
+			}
 		}
 		result.items[i] = item
 	}

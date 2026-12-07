@@ -18,15 +18,16 @@ type Options struct{ Policy SpacingPolicy }
 
 // assembly is private mutable construction state, never exposed to rendering.
 type assembly struct {
-	box      layout.Box
-	lines    []layout.Line
-	material []layout.Material
-	frozen   *khipu.FrozenKhipu
-	atomics  []layout.AtomicPlacement
+	box       layout.Box
+	lines     []layout.Line
+	material  []layout.Material
+	frozen    *khipu.FrozenKhipu
+	atomics   []layout.AtomicPlacement
+	generated []layout.GeneratedPlacement
 }
 
 func (v *assembly) publish() (*layout.VList, error) {
-	return layout.NewVList(v.frozen, v.box, v.lines, v.material, v.atomics)
+	return layout.NewVList(v.frozen, v.box, v.lines, v.material, v.atomics, v.generated...)
 }
 
 func dimension(v float64) bool {

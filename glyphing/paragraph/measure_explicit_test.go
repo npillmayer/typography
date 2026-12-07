@@ -63,7 +63,7 @@ func TestExplicitMeasurementLayoutReuse(t *testing.T) {
 				measure := func() {
 					t.Helper()
 					metrics, resolves := calls.metrics, calls.resolve
-					got, err := p.MeasureIntrinsic(khipu.MeasureRequest{})
+					got, err := p.MeasureIntrinsic(paragraph.MeasureRequest{})
 					if err != nil || got != (khipu.IntrinsicWidths{MinContent: 15 * dimen.BP, MaxContent: 20 * dimen.BP}) {
 						t.Fatal(got, err)
 					}
@@ -131,11 +131,11 @@ func TestExplicitMeasurementStageErrorsAndRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			fail = true
-			got, err := p.MeasureIntrinsic(khipu.MeasureRequest{})
+			got, err := p.MeasureIntrinsic(paragraph.MeasureRequest{})
 			cause := sentinel
 			requireMeasureError(t, got, err, paragraph.StageMeasure, cause)
 			fail = false
-			got, err = p.MeasureIntrinsic(khipu.MeasureRequest{})
+			got, err = p.MeasureIntrinsic(paragraph.MeasureRequest{})
 			if err != nil || got.MinContent != 15*dimen.BP || calls.hyphenate != 2 {
 				t.Fatal("retry", got, err, calls)
 			}
@@ -149,7 +149,7 @@ func TestExplicitMeasurementStageErrorsAndRetry(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := calls
-		got, err := p.MeasureIntrinsic(khipu.MeasureRequest{})
+		got, err := p.MeasureIntrinsic(paragraph.MeasureRequest{})
 		requireMeasureError(t, got, err, paragraph.StageMeasure, khipu.ErrUnsupportedPolicy)
 		if calls != before {
 			t.Fatal("unsupported multiplicity consulted services")

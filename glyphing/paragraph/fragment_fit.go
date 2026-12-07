@@ -16,8 +16,10 @@ import (
 // callers must change the corresponding ID whenever an input changes and keep
 // borrowed resources stable. IDs are scoped to the caller, not content hashes.
 // Frozen geometry can verify Width, but cannot verify the other attestations.
+// Source attests generated leading identity and fixed geometry as well as text.
 // This value retains no preparation, font service or checkpoint.
 type FragmentReuseKey struct {
+	FirstLine                                          FirstLineMinimum
 	Width                                              dimen.DU
 	LeftSkip, RightSkip                                [3]dimen.DU
 	Source, Styles, Fonts, LineHeight, Atomics, Policy uint64
@@ -117,7 +119,7 @@ func fitRetained(f *layout.Fragment, width dimen.DU, height float64) (*FragmentF
 }
 
 func validFragmentReuseKey(k FragmentReuseKey) bool {
-	if k.Width < 0 || k.Width >= dimen.Fil || k.Source == 0 || k.Styles == 0 || k.Fonts == 0 || k.LineHeight == 0 || k.Atomics == 0 || k.Policy == 0 {
+	if k.FirstLine.validate() != nil || k.Width < 0 || k.Width >= dimen.Fil || k.Source == 0 || k.Styles == 0 || k.Fonts == 0 || k.LineHeight == 0 || k.Atomics == 0 || k.Policy == 0 {
 		return false
 	}
 	for _, skip := range [][3]dimen.DU{k.LeftSkip, k.RightSkip} {

@@ -14,11 +14,11 @@ import (
 
 // assembleLineHeight measures the strut, source styles and frozen lines in that
 // order. Only a fully assembled vlist is published.
-func assembleLineHeight(f *khipu.FrozenKhipu, l *LineLayout, text styled.Text, cfg khipu.Config, atomics map[contracts.AtomicID]AtomicBox) (*assembly, error) {
+func assembleLineHeight(f *khipu.FrozenKhipu, l *LineLayout, text styled.Text, cfg khipu.Config, atomics map[contracts.AtomicID]AtomicBox, first FirstLineMinimum, leading LeadingBox) (*assembly, error) {
 	// The caller supplies CSS-processed text. An empty source has no text,
-	// preserved whitespace/newline, or atomic content, so it creates no line.
-	// Keep the frozen diagnostic result, but do not turn its final fill into a strut.
-	if text.Raw().Len() == 0 && len(atomics) == 0 {
+	// preserved whitespace/newline, or atomic content. Unless an active first-line
+	// constraint requires a line, keep only the frozen diagnostic material.
+	if text.Raw().Len() == 0 && len(atomics) == 0 && !first.Active && leading.ID == 0 {
 		return &assembly{frozen: f}, nil
 	}
 	strut, err := cssFaceMetrics(cfg.Streaming.Defaults)
@@ -40,6 +40,19 @@ func assembleLineHeight(f *khipu.FrozenKhipu, l *LineLayout, text styled.Text, c
 		extents, err := measureLineHeight(f, line, l, runs, atomics, lineHeightExtents{sa, sd})
 		if err != nil {
 			return nil, err
+		}
+		for k := line.FirstKnot; k < line.FirstKnot+line.KnotCount; k++ {
+			if id, ok := f.Generated(k); ok {
+				if id != leading.ID {
+					return nil, invalidInput("leading geometry identity")
+				}
+				extents.ascent = math.Max(extents.ascent, leading.Baseline.Points())
+				extents.descent = math.Max(extents.descent, (leading.Height - leading.Baseline).Points())
+			}
+		}
+		if i == 0 && first.Active {
+			extents.ascent = math.Max(extents.ascent, first.Above.Points())
+			extents.descent = math.Max(extents.descent, first.Below.Points())
 		}
 		top, err = appendLineHeight(v, i, line, top, extents)
 		if err != nil {

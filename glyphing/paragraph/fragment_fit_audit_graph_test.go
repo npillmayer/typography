@@ -23,7 +23,10 @@ var auditLeaves = map[string]bool{
 }
 
 var auditEntries = map[string]bool{
-	paragraphPath + ".FitFragment": true, paragraphPath + ".Fragment": true, paragraphPath + ".SplitFragment": true,
+	"(*" + layoutPath + ".VList).GeneratedPlacements":    true,
+	"(*" + layoutPath + ".Fragment).GeneratedPlacements": true,
+	"(*" + khipuPath + ".FrozenKhipu).Generated":         true,
+	paragraphPath + ".FitFragment":                       true, paragraphPath + ".Fragment": true, paragraphPath + ".SplitFragment": true,
 	layoutPath + ".NewFragment":          true,
 	"(*" + layoutPath + ".VList).Frozen": true, "(*" + layoutPath + ".VList).Lines": true,
 	"(*" + layoutPath + ".VList).Materials": true, "(*" + layoutPath + ".VList).AtomicPlacements": true, "(*" + layoutPath + ".VList).Box": true,
