@@ -65,7 +65,7 @@ func assembleLineHeight(f *khipu.FrozenKhipu, l *LineLayout, text styled.Text, c
 }
 
 // lineHeightSourceMetrics excludes attached marker-only styles before resolving
-// source metrics for surviving spaces. Frozen glyphs retain their own metrics.
+// source metrics for surviving spaces and explicit LF controls. Frozen glyphs retain their own metrics.
 func lineHeightSourceMetrics(f *khipu.FrozenKhipu, text styled.Text, cfg khipu.Config) ([]metricRun, error) {
 	var excluded []khipu.ByteRange
 	for i := 0; i < f.KnotCount(); i++ {
@@ -115,7 +115,7 @@ func (e *lineHeightExtents) includeText(l *LineLayout, start, end uint64, m font
 }
 
 // measureLineHeight combines atomic geometry, frozen glyph metrics and surviving
-// source spaces. Generated fill and silent discretionary text do not contribute.
+// source spaces and LF controls. Generated fill and silent discretionary text do not contribute.
 func measureLineHeight(f *khipu.FrozenKhipu, line khipu.FrozenLine, l *LineLayout, runs []metricRun, atomics map[contracts.AtomicID]AtomicBox, extents lineHeightExtents) (lineHeightExtents, error) {
 	for k := line.FirstKnot; k < line.FirstKnot+line.KnotCount; k++ {
 		if id, ok := f.Atomic(k); ok {
@@ -145,7 +145,8 @@ func measureLineHeight(f *khipu.FrozenKhipu, line khipu.FrozenLine, l *LineLayou
 				return lineHeightExtents{}, e
 			}
 		} else {
-			// Glue has no retained text context; locate its prepared source font(s).
+			// Glue and LF have no glyph context. Use their own source fonts and
+			// line-height spans, including on a glyphless break-produced line.
 			j := sort.Search(len(runs), func(j int) bool { return runs[j].end > src.Start })
 			for ; j < len(runs) && runs[j].start < src.End; j++ {
 				r := runs[j]

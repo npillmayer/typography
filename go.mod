@@ -6,7 +6,7 @@ require (
 	github.com/npillmayer/cords v0.1.2-alpha.3
 	github.com/npillmayer/khipu v0.0.0
 	github.com/npillmayer/opentype v0.0.0
-	github.com/npillmayer/uax v0.3.0-alpha1
+	github.com/npillmayer/uax v0.3.0-alpha1.0.20261208153712-7a046efcdcb2
 	github.com/rivo/uniseg v0.4.7
 	golang.org/x/image v0.34.0
 	golang.org/x/text v0.32.0

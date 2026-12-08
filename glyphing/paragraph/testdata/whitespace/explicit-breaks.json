@@ -1,0 +1,512 @@
+{
+  "cases": [
+    {
+      "name": "empty",
+      "text": "",
+      "width": 20,
+      "lines": []
+    },
+    {
+      "name": "text",
+      "text": "A",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "A",
+          "source": [
+            0,
+            1
+          ],
+          "control": null
+        }
+      ]
+    },
+    {
+      "name": "only-break",
+      "text": "\n",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "",
+          "source": [
+            0,
+            1
+          ],
+          "control": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leading",
+      "text": "\nA",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "",
+          "source": [
+            0,
+            1
+          ],
+          "control": [
+            0,
+            1
+          ]
+        },
+        {
+          "ink": "A",
+          "source": [
+            1,
+            2
+          ],
+          "control": null
+        }
+      ]
+    },
+    {
+      "name": "terminal",
+      "text": "A\n",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "A",
+          "source": [
+            0,
+            2
+          ],
+          "control": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "interior",
+      "text": "A\nB",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "A",
+          "source": [
+            0,
+            2
+          ],
+          "control": [
+            1,
+            2
+          ]
+        },
+        {
+          "ink": "B",
+          "source": [
+            2,
+            3
+          ],
+          "control": null
+        }
+      ]
+    },
+    {
+      "name": "consecutive",
+      "text": "A\n\nB",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "A",
+          "source": [
+            0,
+            2
+          ],
+          "control": [
+            1,
+            2
+          ]
+        },
+        {
+          "ink": "",
+          "source": [
+            2,
+            3
+          ],
+          "control": [
+            2,
+            3
+          ]
+        },
+        {
+          "ink": "B",
+          "source": [
+            3,
+            4
+          ],
+          "control": null
+        }
+      ]
+    },
+    {
+      "name": "two-blank",
+      "text": "\n\n",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "",
+          "source": [
+            0,
+            1
+          ],
+          "control": [
+            0,
+            1
+          ]
+        },
+        {
+          "ink": "",
+          "source": [
+            1,
+            2
+          ],
+          "control": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "terminal-blank",
+      "text": "A\n\n",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "A",
+          "source": [
+            0,
+            2
+          ],
+          "control": [
+            1,
+            2
+          ]
+        },
+        {
+          "ink": "",
+          "source": [
+            2,
+            3
+          ],
+          "control": [
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "multibyte",
+      "text": "é\n\nβ",
+      "width": 20,
+      "lines": [
+        {
+          "ink": "é",
+          "source": [
+            0,
+            3
+          ],
+          "control": [
+            2,
+            3
+          ]
+        },
+        {
+          "ink": "",
+          "source": [
+            3,
+            4
+          ],
+          "control": [
+            3,
+            4
+          ]
+        },
+        {
+          "ink": "β",
+          "source": [
+            4,
+            6
+          ],
+          "control": null
+        }
+      ]
+    },
+    {
+      "name": "exact-width-terminal",
+      "text": "A\n",
+      "width": 5,
+      "lines": [
+        {
+          "ink": "A",
+          "source": [
+            0,
+            2
+          ],
+          "control": [
+            1,
+            2
+          ]
+        }
+      ]
+    }
+  ],
+  "continuations": [
+    {
+      "name": "no-room",
+      "before": 0,
+      "selected": 0,
+      "commit": true,
+      "height": 9,
+      "line_height": 10,
+      "width": 20,
+      "after": 0,
+      "consumed": [
+        0,
+        0
+      ],
+      "remaining": [
+        0,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "accept-first",
+      "before": 0,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 1,
+      "consumed": [
+        0,
+        2
+      ],
+      "remaining": [
+        2,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "blank-does-not-fit",
+      "before": 1,
+      "selected": 0,
+      "commit": true,
+      "height": 9,
+      "line_height": 10,
+      "width": 20,
+      "after": 1,
+      "consumed": [
+        2,
+        2
+      ],
+      "remaining": [
+        2,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "reject-blank",
+      "before": 1,
+      "selected": 1,
+      "commit": false,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 1,
+      "consumed": [
+        2,
+        2
+      ],
+      "remaining": [
+        2,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "cancel-blank",
+      "before": 1,
+      "selected": 1,
+      "commit": false,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 1,
+      "consumed": [
+        2,
+        2
+      ],
+      "remaining": [
+        2,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "accept-blank",
+      "before": 1,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 2,
+      "consumed": [
+        2,
+        3
+      ],
+      "remaining": [
+        3,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "changed-width-blank",
+      "before": 1,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 5,
+      "after": 2,
+      "consumed": [
+        2,
+        3
+      ],
+      "remaining": [
+        3,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "zero-height-blank",
+      "before": 1,
+      "selected": 1,
+      "commit": true,
+      "height": 0,
+      "line_height": 0,
+      "width": 20,
+      "after": 2,
+      "consumed": [
+        2,
+        3
+      ],
+      "remaining": [
+        3,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "finish",
+      "before": 2,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 3,
+      "consumed": [
+        3,
+        4
+      ],
+      "remaining": [
+        4,
+        4
+      ],
+      "case": "consecutive"
+    },
+    {
+      "name": "empty-complete",
+      "case": "empty",
+      "before": 0,
+      "selected": 0,
+      "commit": true,
+      "height": 0,
+      "line_height": 10,
+      "width": 20,
+      "after": 0,
+      "consumed": [
+        0,
+        0
+      ],
+      "remaining": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "single-blank-complete",
+      "case": "only-break",
+      "before": 0,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 1,
+      "consumed": [
+        0,
+        1
+      ],
+      "remaining": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "terminal-complete",
+      "case": "terminal",
+      "before": 0,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 5,
+      "after": 1,
+      "consumed": [
+        0,
+        2
+      ],
+      "remaining": [
+        2,
+        2
+      ]
+    },
+    {
+      "name": "terminal-blank-complete",
+      "case": "terminal-blank",
+      "before": 1,
+      "selected": 1,
+      "commit": true,
+      "height": 10,
+      "line_height": 10,
+      "width": 20,
+      "after": 2,
+      "consumed": [
+        2,
+        3
+      ],
+      "remaining": [
+        3,
+        3
+      ]
+    }
+  ]
+}

@@ -52,15 +52,12 @@ func Prepare(input Input, options khipu.PrepareOptions, config khipu.Config) (*P
 	if input.Leading != nil {
 		p.leading = *input.Leading
 	}
-	// ParagraphFromText retains its text handle, also shared by frozen output.
-	// An interior pointer (&p.text) would keep all working preparation alive.
-	// Give it an independent handle while sharing the immutable cord and styles.
-	text := p.text
-	para, err := styled.ParagraphFromText(&text, 0, text.Raw().Len(), input.Direction, input.Markup)
+	// Cords snapshots the Text handle and releases markup after analysis.
+	para, err := styled.ParagraphFromText(&p.text, 0, p.text.Raw().Len(), input.Direction, input.Markup)
 	if err != nil {
 		return fail(StageParagraph, err)
 	}
-	for run := range para.BidiLevels().LogicalSegments() {
+	for run := range para.BidiAnalysis().LogicalSegments() {
 		p.runs = append(p.runs, run)
 	}
 

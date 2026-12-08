@@ -39,7 +39,8 @@ const (
 // independently of inserted, changed or removed bytes in the generated spelling.
 //
 // Retained spaces and atomic anchors are distinguished. Trimmed spaces, generated
-// fill and glyphless clusters provide no rendered coverage; logical consumption
+// fill, LF controls and glyphless clusters provide no rendered coverage. LF
+// provenance remains in FrozenLine.HardBreak; logical consumption
 // remains in PrefixInfo.From/To. Empty-marker following/preceding affinity and
 // original HTML-to-processed mappings stay with the client, without invented
 // glyph positions or marker material here.

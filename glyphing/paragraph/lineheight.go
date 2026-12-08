@@ -175,7 +175,7 @@ type metricRun struct {
 	metrics    fontExtents
 }
 
-// Source styles are consulted only for surviving non-text material (spaces).
+// Source styles are consulted only for surviving non-text material (spaces and explicit LF controls).
 // Actual glyphs always use their frozen font and scale, including replacements.
 func sourceMetrics(text styled.Text, cfg khipu.Config, excluded []khipu.ByteRange) ([]metricRun, error) {
 	var runs []metricRun

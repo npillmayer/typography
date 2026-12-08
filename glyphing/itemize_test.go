@@ -74,3 +74,38 @@ func TestItemizeCoverageOrderAndErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestItemizeLFFencesFontAndScriptContext(t *testing.T) {
+	f := newServices()
+	svc := f.services()
+	var queries []rune
+	svc.Coverage = glyphing.CoverageFuncs{Check: f.CheckFace, Lookup: func(face contracts.FontFace, c rune) (uint32, error) {
+		queries = append(queries, c)
+		if c == '\n' {
+			return 0, errors.New("LF coverage")
+		}
+		return f.GlyphIndex(face, c)
+	}}
+	r, e := loadResolver(t.Context(), fixtureSettings{DefaultPath: "primary", Size: 12 * dimen.BP, Fallbacks: []string{"fallback"}}, svc)
+	if e != nil {
+		t.Fatal(e)
+	}
+	text, bindings, e := r.Itemize("é\n\u00adא", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(bindings) != 3 || bindings[0].Path != "fallback" || bindings[1].Start != 2 || bindings[1].End != 3 || bindings[1].Path != "primary" || bindings[2].Start != 3 || bindings[2].Path != "fallback" {
+		t.Fatal("source control borrowed neighboring font", bindings)
+	}
+	sty, _, e := text.StyleAt(3)
+	if e != nil {
+		t.Fatal(e)
+	}
+	resolved, e := r.ResolveStyle(sty, r.Defaults())
+	if e != nil || resolved.Script.String() != "Hebr" {
+		t.Fatal("script crossed LF", resolved, e)
+	}
+	if !reflect.DeepEqual(queries, []rune{'é', 'é', 'א', 'א'}) {
+		t.Fatal("coverage/marker lookup", queries)
+	}
+}

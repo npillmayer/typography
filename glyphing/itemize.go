@@ -13,6 +13,7 @@ import (
 type runStyle struct {
 	Input              TypographyStyle
 	Plain              bool
+	control            bool // source LF: metrics only, never shaping input
 	ResourceID, Script string
 	features           featureWindow // Enabled only for mixed-input itemization.
 }
@@ -28,7 +29,7 @@ func (s runStyle) Equals(other styled.Style) bool {
 		return false
 	}
 
-	return s.Input.domain == o.Input.domain && s.Plain == o.Plain && s.ResourceID == o.ResourceID && s.Script == o.Script && s.Input.Typography.EmSize == o.Input.Typography.EmSize && s.Input.Typography.Language == o.Input.Typography.Language && s.Input.Typography.WhiteSpace == o.Input.Typography.WhiteSpace && s.Input.Typography.Direction == o.Input.Typography.Direction && s.Input.Typography.UnicodeBidi == o.Input.Typography.UnicodeBidi
+	return s.Input.domain == o.Input.domain && s.Plain == o.Plain && s.control == o.control && s.ResourceID == o.ResourceID && s.Script == o.Script && s.Input.Typography.EmSize == o.Input.Typography.EmSize && s.Input.Typography.Language == o.Input.Typography.Language && s.Input.Typography.WhiteSpace == o.Input.Typography.WhiteSpace && s.Input.Typography.Direction == o.Input.Typography.Direction && s.Input.Typography.UnicodeBidi == o.Input.Typography.UnicodeBidi
 }
 
 // String reports script, retained resource identity and projected input style.
@@ -41,7 +42,8 @@ func (s runStyle) String() string { return fmt.Sprintf("%s %s %s", s.Script, s.R
 // Fallback chooses the first configured face covering an entire grapheme.
 // Soft hyphens inherit the preceding face within the CSS span (the following
 // face at its start). Marker-only spans retain their mapped primary face.
-// Equivalent resolved styles coalesce across paint changes.
+// LF retains its source metric style without coverage lookup and fences
+// script/soft-hyphen inheritance. Equivalent shaping styles coalesce across paint changes.
 func (r *StyleMapper) Itemize(text string, spans []typestyle.Span) (styled.Text, []FontTextRun, error) {
 	out := styled.TextFromString(text)
 
@@ -148,6 +150,10 @@ func (r *StyleMapper) itemizeSpan(text string, span itemizationSpan, plain bool)
 		a, b := clusters.Positions()
 		start, end := span.Start+uint64(a), span.Start+uint64(b)
 		chunk := clusters.Str()
+		if chunk == "\n" {
+			local = append(local, textItem{start, end, runStyle{Input: span.Style, Plain: plain, control: true, ResourceID: primary, Script: "Latn", features: span.features}})
+			continue
+		}
 		script, err := graphemeScript(chunk, start, end)
 		if err != nil {
 			return nil, err
@@ -163,8 +169,17 @@ func (r *StyleMapper) itemizeSpan(text string, span itemizationSpan, plain bool)
 		}
 		local = append(local, textItem{start, end, runStyle{Input: span.Style, Plain: plain, ResourceID: chosen, Script: script, features: span.features}})
 	}
-	inheritItemScripts(local)
-	inheritSoftHyphenFaces(local, primary)
+	// Hard breaks fence script and discretionary-font context. The source
+	// control keeps its own primary face for line-height assembly.
+	for start := 0; start < len(local); {
+		end := start
+		for end < len(local) && !local[end].style.control {
+			end++
+		}
+		inheritItemScripts(local[start:end])
+		inheritSoftHyphenFaces(local[start:end], primary)
+		start = end + 1
+	}
 	return local, nil
 }
 

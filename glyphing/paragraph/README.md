@@ -493,3 +493,24 @@ widths resume from the real zero-byte material checkpoint and do not repeat it.
 changes. See [leading regressions](leading_test.go) for both breakers, RTL and
 isolates, discretionary carry, namespace separation, intrinsic/retained geometry,
 empty input and invalid geometry.
+
+## Source-backed forced lines
+
+Retained LF in input terminates a line, including a leading or consecutive blank
+line. A terminal LF consumes its source without adding an EOF-only line; empty
+input has no assembled line. The terminating control's source font/line-height
+contribution participates alongside the owner strut, even without glyph ink.
+A permitted zero-height line still advances its exact checkpoint.
+
+`Prepared` uses cords' immutable `BidiAnalysis()` in original source coordinates.
+LF closes a Unicode bidi scope within the same layout paragraph. CSS adapters
+must reopen external isolates at those boundaries; literal controls obey Unicode
+scope rules. Construction evaluates and releases markup; results retain neither
+that callback nor preparation. Rendering uses retained positions and separate
+paint, never reshaping LF or reopening font paths.
+
+Khipu's `FrozenLine.HardBreak` and line source ranges retain control consumption;
+glyph/space coverage excludes LF. Prefix selection/refitting and changed-width
+checkpoint resumption preserve it. This API support does not enable new CSS
+whitespace modes, tabs or generated `<br>` in upstream loaders. See the
+[unchanged contract fixtures](testdata/whitespace/README.md).
