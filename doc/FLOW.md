@@ -555,7 +555,7 @@ this stage. Explicit resolved rectangles are sufficient initially. A later DIV/C
 frame frontend can produce the same records without changing paragraph APIs or
 reparenting `p` into different style contexts. Keep the existing non-flow CLI path
 and CSS geometry controls unchanged. Use the adapter's checked CSS-pixel/DU/point
-conversions; never substitute `dimen.PX` or narrow before validation.
+conversions: 96 CSS pixels equal 72 big points. Never narrow before validation.
 
 Preparation lifetime is the main integration change. Today's
 [invocation](../../tytui/documentlayout/preparation.go) owns prepared groups and
