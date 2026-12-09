@@ -477,7 +477,9 @@ For architecture and design rationale, see
 `contracts.GeneratedID`, fixed `Width`, `Height`, `Baseline` (from top) and
 following `Gap`, all in DU. Preparation copies and validates these values;
 they are source-fixed material, not receiver-dependent atomic realizations.
-Khipu receives the single advance `Width+Gap`. No text, style, glyph or U+FFFC
+Khipu receives the single advance `Width+Gap` and copied `NoWrapAfter` permission.
+`NoWrapAfter` prevents a soft cut after the generated prefix, independently of
+source whitespace ranges; it cannot suppress source LF. No text, style, glyph or U+FFFC
 placeholder is inserted, and atomic IDs remain a separate namespace.
 
 Assembly aligns the explicit baseline and includes both `Baseline` and
@@ -490,7 +492,8 @@ Drawing policy and source correspondence remain with the caller.
 Retained splits/refits preserve the selected placement without services. Changed
 widths resume from the real zero-byte material checkpoint and do not repeat it.
 `FragmentReuseKey.Source` must change if generated identity or fixed geometry
-changes. See [leading regressions](leading_test.go) for both breakers, RTL and
+changes; revise `FragmentReuseKey.Policy` when `NoWrapAfter` changes.
+See [prefix-policy regressions](leading_policy_test.go) and [leading regressions](leading_test.go) for both breakers, RTL and
 isolates, discretionary carry, namespace separation, intrinsic/retained geometry,
 empty input and invalid geometry.
 
@@ -536,6 +539,10 @@ The `preserved_spaces_test.go` regressions reuse WS-00 line/EOF fixtures and cov
 mixed retention, source metrics, coverage, RTL and continuation/refitting. The
 cross-branch `integration/preserved_spaces_test.go` covers pinned OpenType fonts,
 pointed Hebrew, bidi L1, separate colors and rendering after preparation collection.
-Document preflight/admission remains normal-only: processing-plan projection and
-box-owned overflow permission are separate integration steps. This low-level API
-does not enable CSS `pre`, `pre-wrap`, `break-spaces` or tab stops.
+CSS admission and alignment belong to the integrating profile. Pagelayout now
+admits normal/pre and selects owner-qualified text overflow, no break after a
+pre owner's generated prefix, and physical-left pre alignment via zero paragraph
+fill, zero left skip and a stretchable physical right skip. The right skip
+absorbs spare width without stretching normal inline spans inside a pre owner.
+Generic typography does not infer those choices from CSS.
+Other whitespace modes and tab stops remain outside that document profile.

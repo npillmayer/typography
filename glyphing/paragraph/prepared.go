@@ -65,7 +65,7 @@ func Prepare(input Input, options khipu.PrepareOptions, config khipu.Config) (*P
 	options.AtomicBoundaries = slices.Clone(options.AtomicBoundaries)
 	var leading *khipu.LeadingBox
 	if p.leading.ID != 0 {
-		leading = &khipu.LeadingBox{ID: p.leading.ID, Advance: p.leading.Width + p.leading.Gap}
+		leading = &khipu.LeadingBox{ID: p.leading.ID, Advance: p.leading.Width + p.leading.Gap, NoWrapAfter: p.leading.NoWrapAfter}
 	}
 	p.content, p.discovery, err = owner.PrepareParagraph(khipu.ParagraphInput{Paragraph: para, Atomics: p.anchors, Leading: leading, Whitespace: input.Whitespace}, options)
 	if err != nil {

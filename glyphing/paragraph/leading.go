@@ -11,11 +11,13 @@ import (
 
 // LeadingBox is fixed, baseline-aligned generated material before source text.
 // Width/Height describe its metric box, Baseline is measured from its top, and
-// Gap follows it in inline direction. Geometry is copied at Prepare; no source,
+// Gap follows it in inline direction. NoWrapAfter suppresses the generated gap
+// break without affecting source hard breaks. Geometry is copied at Prepare; no source,
 // style, font or paint is invented. Zero ID denotes absence only internally.
 type LeadingBox struct {
 	ID                           contracts.GeneratedID
 	Width, Height, Baseline, Gap dimen.DU
+	NoWrapAfter                  bool
 }
 
 func (b LeadingBox) valid() bool {
