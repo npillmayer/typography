@@ -17,6 +17,7 @@ import (
 // borrowed resources stable. IDs are scoped to the caller, not content hashes.
 // Frozen geometry can verify Width, but cannot verify the other attestations.
 // Source attests generated leading identity and fixed geometry as well as text.
+// Policy also attests Whitespace ranges and boundary permissions.
 // This value retains no preparation, font service or checkpoint.
 type FragmentReuseKey struct {
 	FirstLine                                          FirstLineMinimum

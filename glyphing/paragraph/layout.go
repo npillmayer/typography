@@ -30,6 +30,9 @@ type Input struct {
 	Markup    bidi.OutOfLineBidiMarkup
 	Atomics   []contracts.AtomicAnchor
 	Leading   *LeadingBox
+	// Whitespace supplies neutral preservation/wrapping facts in Text bytes.
+	// It is consumed during preparation, independently of shaping styles and paint.
+	Whitespace khipu.WhitespacePolicy
 }
 
 // Constraints are the available inline space. Use Trial.FitPrefixes for finite-

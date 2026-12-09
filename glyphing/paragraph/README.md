@@ -514,3 +514,28 @@ glyph/space coverage excludes LF. Prefix selection/refitting and changed-width
 checkpoint resumption preserve it. This API support does not enable new CSS
 whitespace modes, tabs or generated `<br>` in upstream loaders. See the
 [unchanged contract fixtures](testdata/whitespace/README.md).
+
+## Preserved fixed spaces and no-wrap input
+
+`Input.Whitespace` passes neutral `khipu.WhitespacePolicy` facts in the processed
+text's UTF-8 bytes to preparation. A range can independently preserve U+0020 and
+prohibit optional wrapping; join permissions resolve mixed-scope boundaries.
+Preparation consumes these slices without retaining caller storage. For uniform-width
+`FitFragment`, revise `FragmentReuseKey.Policy` whenever these facts change. No CSS mode
+is inferred here, and policy ranges do not alter shaping styles or paint.
+
+Preserved space advances come from the shaper and remain fixed during fitting
+and freezing, including at leading/trailing edges and on space-only lines.
+Different source fonts/sizes can supply different widths. Surviving source spaces
+supply line-height metrics and `SpaceCoverage`; LF supplies control consumption,
+not glyph/space coverage. No-wrap lines may exceed their target width. Vertical
+prefix fitting retains that diagnostic and full line height; equal-width refitting
+executes no services, and changed-width continuation keeps accepted geometry.
+
+The `preserved_spaces_test.go` regressions reuse WS-00 line/EOF fixtures and cover
+mixed retention, source metrics, coverage, RTL and continuation/refitting. The
+cross-branch `integration/preserved_spaces_test.go` covers pinned OpenType fonts,
+pointed Hebrew, bidi L1, separate colors and rendering after preparation collection.
+Document preflight/admission remains normal-only: processing-plan projection and
+box-owned overflow permission are separate integration steps. This low-level API
+does not enable CSS `pre`, `pre-wrap`, `break-spaces` or tab stops.

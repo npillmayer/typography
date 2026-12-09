@@ -67,7 +67,7 @@ func Prepare(input Input, options khipu.PrepareOptions, config khipu.Config) (*P
 	if p.leading.ID != 0 {
 		leading = &khipu.LeadingBox{ID: p.leading.ID, Advance: p.leading.Width + p.leading.Gap}
 	}
-	p.content, p.discovery, err = owner.PrepareParagraph(khipu.ParagraphInput{Paragraph: para, Atomics: p.anchors, Leading: leading}, options)
+	p.content, p.discovery, err = owner.PrepareParagraph(khipu.ParagraphInput{Paragraph: para, Atomics: p.anchors, Leading: leading, Whitespace: input.Whitespace}, options)
 	if err != nil {
 		return fail(StagePrepare, err)
 	}
